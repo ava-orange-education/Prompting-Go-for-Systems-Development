@@ -1,0 +1,483 @@
+#--------------------------------------------------------------------------------------------------------------------------------
+func handler(w http.ResponseWriter, r *http.Request) {
+    fmt.Println("Method:", r.Method)
+    fmt.Println("User-Agent:", r.Header.Get("User-Agent"))
+    fmt.Println("Path:", r.URL.Path)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func handler(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "text/plain")
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte("Hello from Go!"))
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Handler interface {
+    ServeHTTP(ResponseWriter, *Request)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+http.HandleFunc("/hello", func(w http.ResponseWriter, r *http.Request) {
+    w.Write([]byte("Hello!"))
+})
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func handler(w http.ResponseWriter, r *http.Request) {
+    switch r.Method {
+    case http.MethodGet:
+        // fetch resources
+    case http.MethodPost:
+        // create resource
+    default:
+        http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+data, err := io.ReadAll(r.Body)
+if err != nil {
+    http.Error(w, "failed to read body", http.StatusBadRequest)
+    return
+}
+defer r.Body.Close()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+import (
+    "fmt"
+    "net/http"
+)
+
+func main() {
+    http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+        fmt.Fprintln(w, "Welcome to the Go Web Server!")
+    })
+
+    http.ListenAndServe(":8080", nil)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Handler interface {
+    ServeHTTP(ResponseWriter, *Request)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func greet(w http.ResponseWriter, r *http.Request) {
+    fmt.Fprintln(w, "Hello from a handler function!")
+}
+
+func main() {
+    http.HandleFunc("/greet", greet)
+    http.ListenAndServe(":8080", nil)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+server := &http.Server{
+    Addr:         ":8080",
+    Handler:      myMux,
+    ReadTimeout:  5 * time.Second,
+    WriteTimeout: 10 * time.Second,
+    IdleTimeout:  120 * time.Second,
+    MaxHeaderBytes: 1 << 20,
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+if err := server.ListenAndServe(); err != nil {
+    log.Fatalf("server error: %v", err)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+mux := http.NewServeMux()
+
+mux.HandleFunc("/home", homeHandler)
+mux.Handle("/admin", &AdminHandler{})
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func userHandler(w http.ResponseWriter, r *http.Request) {
+    switch r.Method {
+    case http.MethodGet:
+        w.Write([]byte("Fetching user data"))
+    case http.MethodPost:
+        w.Write([]byte("Creating user"))
+    default:
+        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+    srv := &http.Server{Addr: ":8080"}
+
+    go func() {
+        if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+            log.Fatalf("listen: %s\n", err)
+        }
+    }()
+
+    stop := make(chan os.Signal, 1)
+    signal.Notify(stop, os.Interrupt)
+
+    <-stop
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+
+    srv.Shutdown(ctx)
+    fmt.Println("Server gracefully stopped")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+mux := http.NewServeMux()
+
+mux.HandleFunc("/users", listUsers)
+mux.HandleFunc("/users/create", createUser)
+mux.HandleFunc("/users/", userDetails)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func userHandler(w http.ResponseWriter, r *http.Request) {
+    switch r.Method {
+    case http.MethodGet:
+        getUser(w, r)
+    case http.MethodPost:
+        createUser(w, r)
+    case http.MethodDelete:
+        deleteUser(w, r)
+    default:
+        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func RegisterUserRoutes(mux *http.ServeMux) {
+    mux.HandleFunc("/users", listUsers)
+    mux.HandleFunc("/users/", userHandler)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func UserHandler(repo UserRepository) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        id := r.URL.Query().Get("id")
+        user, err := repo.Find(id)
+        if err != nil {
+            http.Error(w, "User not found", http.StatusNotFound)
+            return
+        }
+        fmt.Fprintf(w, "User: %s", user.Name)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func MethodRouter(handlers map[string]http.HandlerFunc) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        if h, ok := handlers[r.Method]; ok {
+            h(w, r)
+        } else {
+            http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+        }
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+mux.HandleFunc("/items", MethodRouter(map[string]http.HandlerFunc{
+    http.MethodGet: listItems,
+    http.MethodPost: createItem,
+}))
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func AuthMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        if !isAuthenticated(r) {
+            http.Error(w, "Unauthorized", http.StatusUnauthorized)
+            return
+        }
+        next.ServeHTTP(w, r)
+    })
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func LoggingMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        log.Printf("Request: %s %s", r.Method, r.URL.Path)
+        next.ServeHTTP(w, r)
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Middleware func(http.Handler) http.Handler
+
+func Chain(h http.Handler, middlewares ...Middleware) http.Handler {
+    for i := len(middlewares) - 1; i >= 0; i-- {
+        h = middlewares[i](h)
+    }
+    return h
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func TraceMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        traceID := uuid.NewString()
+        ctx := context.WithValue(r.Context(), "trace_id", traceID)
+        log.Printf("[trace=%s] %s %s", traceID, r.Method, r.URL.Path)
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func RecoverMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        defer func() {
+            if err := recover(); err != nil {
+                log.Printf("panic: %v", err)
+                http.Error(w, "internal error", http.StatusInternalServerError)
+            }
+        }()
+        next.ServeHTTP(w, r)
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func AuthMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        if r.Header.Get("X-API-Key") != "secret123" {
+            http.Error(w, "unauthorized", http.StatusUnauthorized)
+            return
+        }
+        next.ServeHTTP(w, r)
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func SecurityHeaders(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("X-Frame-Options", "DENY")
+        w.Header().Set("X-Content-Type-Options", "nosniff")
+        next.ServeHTTP(w, r)
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type responseWriter struct {
+    http.ResponseWriter
+    status int
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+    rw.status = code
+    rw.ResponseWriter.WriteHeader(code)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func CreateUserHandler(w http.ResponseWriter, r *http.Request) {
+    var input User
+
+    decoder := json.NewDecoder(r.Body)
+    if err := decoder.Decode(&input); err != nil {
+        http.Error(w, "invalid JSON", http.StatusBadRequest)
+        return
+    }
+
+    // Use 'input' safely here...
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func GetUserHandler(w http.ResponseWriter, r *http.Request) {
+    user := User{ID: 1, Name: "Alice", Email: "alice@example.com"}
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(user)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func StreamLogs(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "application/json")
+    encoder := json.NewEncoder(w)
+
+    w.Write([]byte("[")) // start array
+
+    for i, line := range getLogLines() {
+        if i > 0 {
+            w.Write([]byte(","))
+        }
+        encoder.Encode(line)
+    }
+
+    w.Write([]byte("]"))
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type ErrorResponse struct {
+    Error   string `json:"error"`
+    Message string `json:"message"`
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func writeError(w http.ResponseWriter, status int, msg string) {
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(status)
+
+    resp := ErrorResponse{
+        Error:   http.StatusText(status),
+        Message: msg,
+    }
+
+    json.NewEncoder(w).Encode(resp)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var input CreateUserRequest
+decoder := json.NewDecoder(r.Body)
+decoder.DisallowUnknownFields()
+
+if err := decoder.Decode(&input); err != nil {
+    writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+    return
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func RecoverMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        defer func() {
+            if rec := recover(); rec != nil {
+                log.Printf("panic: %v", rec)
+                writeError(w, http.StatusInternalServerError, "internal server error")
+            }
+        }()
+        next.ServeHTTP(w, r)
+    })
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+user, err := repo.GetUser(ctx, id)
+if errors.Is(err, context.DeadlineExceeded) {
+    writeError(w, http.StatusGatewayTimeout, "operation timed out")
+    return
+}
+if errors.Is(err, context.Canceled) {
+    // Client disconnected; safe to abort.
+    return
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+)
+
+type Book struct {
+	ID     int    `json:"id"`
+	Title  string `json:"title"`
+	Author string `json:"author"`
+}
+
+var books = make(map[int]Book)
+var nextID = 1
+
+// GET /books/{id}
+func getBookHandler(w http.ResponseWriter, r *http.Request) {
+	idStr := r.URL.Path[len("/books/"):]
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+
+	book, ok := books[id]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	json.NewEncoder(w).Encode(book)
+}
+
+// POST /books
+func createBookHandler(w http.ResponseWriter, r *http.Request) {
+	var newBook Book
+	if err := json.NewDecoder(r.Body).Decode(&newBook); err != nil {
+		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	newBook.ID = nextID
+	nextID++
+	books[newBook.ID] = newBook
+
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(newBook)
+}
+
+func main() {
+	http.HandleFunc("/books/", getBookHandler)
+	http.HandleFunc("/books", createBookHandler)
+
+	log.Println("Server running on :8080")
+	http.ListenAndServe(":8080", nil)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type ErrorResponse struct {
+	Error   string `json:"error"`
+	Details string `json:"details,omitempty"`
+}
+
+func writeJSONError(w http.ResponseWriter, status int, msg string, details string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(ErrorResponse{
+		Error:   msg,
+		Details: details,
+	})
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func updateBookHandler(w http.ResponseWriter, r *http.Request) {
+	idStr := r.URL.Path[len("/books/"):]
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid id", err.Error())
+		return
+	}
+
+	book, exists := books[id]
+	if !exists {
+		writeJSONError(w, http.StatusNotFound, "book not found", "")
+		return
+	}
+
+	var patch struct {
+		Title  *string `json:"title,omitempty"`
+		Author *string `json:"author,omitempty"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid JSON", err.Error())
+		return
+	}
+
+	if patch.Title != nil {
+		book.Title = *patch.Title
+	}
+	if patch.Author != nil {
+		book.Author = *patch.Author
+	}
+
+	books[id] = book
+	json.NewEncoder(w).Encode(book)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+#--------------------------------------------------------------------------------------------------------------------------------

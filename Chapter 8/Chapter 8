@@ -1,0 +1,390 @@
+#--------------------------------------------------------------------------------------------------------------------------------
+func generator(out chan<- int) {
+    for i := 1; i <= 5; i++ {
+        out <- i
+    }
+    close(out)
+}
+
+func square(in <-chan int, out chan<- int) {
+    for n := range in {
+        out <- n * n
+    }
+    close(out)
+}
+
+func printer(in <-chan int) {
+    for v := range in {
+        fmt.Println("Result:", v)
+    }
+}
+
+func main() {
+    gen := make(chan int)
+    sq := make(chan int)
+
+    go generator(gen)
+    go square(gen, sq)
+    printer(sq)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Item struct {
+    Value int
+    Err   error
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func squareWithContext(ctx context.Context, in <-chan int, out chan<- int) {
+    defer close(out)
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case n, ok := <-in:
+            if !ok { return }
+            out <- n * n
+        }
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func multiply(factor int) Stage {
+    return func(in <-chan int) <-chan int {
+        out := make(chan int)
+        go func() {
+            defer close(out)
+            for v := range in {
+                out <- v * factor
+            }
+        }()
+        return out
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func generator(n int) <-chan int {
+    out := make(chan int)
+    go func() {
+        defer close(out)
+        for i := 1; i <= n; i++ {
+            out <- i
+        }
+    }()
+    return out
+}
+
+func filterEven(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        defer close(out)
+        for v := range in {
+            if v%2 == 0 {
+                out <- v
+            }
+        }
+    }()
+    return out
+}
+
+func square(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        defer close(out)
+        for v := range in {
+            out <- v * v
+        }
+    }()
+    return out
+}
+
+func main() {
+    p := square(filterEven(generator(10)))
+    for v := range p {
+        fmt.Println(v)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func worker(id int, jobs <-chan int, results chan<- int) {
+    for j := range jobs {
+        results <- j * j // Example: square computation
+    }
+}
+
+func main() {
+    jobs := make(chan int, 100)
+    results := make(chan int, 100)
+
+    // Fan-out: create 3 workers
+    for w := 1; w <= 3; w++ {
+        go worker(w, jobs, results)
+    }
+
+    // Send jobs
+    for i := 1; i <= 10; i++ {
+        jobs <- i
+    }
+    close(jobs)
+
+    // Receive results
+    for i := 1; i <= 10; i++ {
+        fmt.Println(<-results)
+    }
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func generate(nums ...int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for _, n := range nums {
+            out <- n
+        }
+        close(out)
+    }()
+    return out
+}
+
+func squareWorker(in <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        for n := range in {
+            out <- n * n
+        }
+        close(out)
+    }()
+    return out
+}
+
+func fanIn(channels ...<-chan int) <-chan int {
+    var wg sync.WaitGroup
+    out := make(chan int)
+
+    wg.Add(len(channels))
+    for _, ch := range channels {
+        go func(c <-chan int) {
+            defer wg.Done()
+            for v := range c {
+                out <- v
+            }
+        }(ch)
+    }
+
+    go func() {
+        wg.Wait()
+        close(out)
+    }()
+
+    return out
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+    in := generator(1, 2, 3, 4, 5, 6, 7, 8)
+
+    // Fan-out to 4 workers
+    worker1 := squareWorker(in)
+    worker2 := squareWorker(in)
+    worker3 := squareWorker(in)
+    worker4 := squareWorker(in)
+
+    // Fan-in results into a single stream
+    merged := fanIn(worker1, worker2, worker3, worker4)
+
+    // Consume output
+    for v := range merged {
+        fmt.Println("Output:", v)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func worker(id int, tasks <-chan int, results chan<- int) {
+    for t := range tasks {
+        time.Sleep(time.Millisecond * 100) // Simulate work
+        results <- t * 2                   // Process task
+    }
+}
+
+func main() {
+    tasks := make(chan int, 50)
+    results := make(chan int, 50)
+
+    // Start a pool of 5 workers
+    for w := 1; w <= 5; w++ {
+        go worker(w, tasks, results)
+    }
+
+    // Submit 20 tasks
+    for i := 1; i <= 20; i++ {
+        tasks <- i
+    }
+    close(tasks)
+
+    // Collect results
+    for i := 1; i <= 20; i++ {
+        fmt.Println(<-results)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Task struct {
+    Priority int
+    Payload  int
+}
+
+func dispatcher(tasks []Task, workerCh chan<- Task) {
+    sort.Slice(tasks, func(i, j int) bool {
+        return tasks[i].Priority > tasks[j].Priority
+    })
+
+    for _, t := range tasks {
+        workerCh <- t
+    }
+    close(workerCh)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+ticker := time.NewTicker(100 * time.Millisecond)
+for _, job := range jobs {
+    <-ticker.C
+    taskChan <- job
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var wg sync.WaitGroup
+wg.Add(numWorkers)
+
+for i := 0; i < numWorkers; i++ {
+    go func() {
+        defer wg.Done()
+        workerLoop()
+    }()
+}
+
+wg.Wait() // Ensures all workers have exited
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func worker(ctx context.Context, tasks <-chan Task) {
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case t, ok := <-tasks:
+            if !ok {
+                return
+            }
+            process(t)
+        }
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+import (
+    _ "net/http/pprof"
+    "net/http"
+)
+
+func main() {
+    go func() {
+        http.ListenAndServe("localhost:6060", nil)
+    }()
+    runPipeline()
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+jobs := make(chan Job)
+results := make(chan Result)
+
+go producer(jobs)
+for i := 0; i < 5; i++ {
+    go worker(jobs, results)
+}
+go collector(results)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+for _, item := range items {
+    go func(v Data) {
+        out <- process(v)
+    }(item)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func processPipeline(items []Data) []Result {
+    in := make(chan Data)
+    out := make(chan Result)
+
+    // AI suggests optimal worker count based on CPU cores
+    workerCount := runtime.NumCPU() * 2
+
+    for i := 0; i < workerCount; i++ {
+        go func() {
+            for v := range in {
+                out <- process(v)
+            }
+        }()
+    }
+
+    go func() {
+        for _, item := range items {
+            in <- item
+        }
+        close(in)
+    }()
+
+    var results []Result
+    for range items {
+        results = append(results, <-out)
+    }
+
+    return results
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func merge(cs ...<-chan int) <-chan int {
+    out := make(chan int)
+    var wg sync.WaitGroup
+
+    for _, c := range cs {
+        wg.Add(1)
+        go func(ch <-chan int) {
+            defer wg.Done()
+            for v := range ch {
+                out <- v
+            }
+        }(c)
+    }
+
+    go func() {
+        wg.Wait()
+        close(out)
+    }()
+
+    return out
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func transform(in <-chan Record, out chan<- Transformed) {
+    for r := range in {
+        out <- heavyHash(r)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func transform(in <-chan Record, out chan<- Transformed) {
+    batch := make([]Record, 0, 100)
+
+    for r := range in {
+        batch = append(batch, r)
+        if len(batch) == 100 {
+            for _, b := range batch {
+                out <- heavyHash(b)
+            }
+            batch = batch[:0]
+        }
+    }
+
+    for _, b := range batch {
+        out <- heavyHash(b)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------

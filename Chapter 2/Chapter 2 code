@@ -1,0 +1,114 @@
+
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello, Readers!")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+import "net/http"
+
+Go allows importing multiple packages in a grouped, readable form:
+
+import (
+    "fmt"
+    "strings"
+    "time"
+)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+if value > 10 {
+    fmt.Println("Large value")
+}
+
+for i := 0; i < 5; i++ {
+    fmt.Println(i)
+}
+
+switch day {
+case "Monday":
+    fmt.Println("Start of week")
+default:
+    fmt.Println("Midweek or weekend")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+var count int
+var name string = "Go"
+
+count := 10
+#--------------------------------------------------------------------------------------------------------------------------------
+
+
+ArrayType   = "[" ArrayLength "]" ElementType .
+ArrayLength = Expression .
+ElementType = Type .
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+[32]byte
+[2*N] struct { x, y int32 }
+[1000]*float64
+[3][5]int
+[2][2][2]float64  // same as [2]([2]([2]float64))
+
+#--------------------------------------------------------------------------------------------------------------------------------
+make([]T, length, capacity)
+
+make([]int, 50, 100)
+new([100]int)[0:50]
+
+#--------------------------------------------------------------------------------------------------------------------------------
+StructType    = "struct" "{" { FieldDecl ";" } "}" .
+FieldDecl     = (IdentifierList Type | EmbeddedField) [ Tag ] .
+EmbeddedField = [ "*" ] TypeName [ TypeArgs ] .
+Tag           = string_lit .
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type Reader interface {
+	Read(p []byte) (n int, err error)
+	Close() error
+}
+
+type Writer interface {
+	Write(p []byte) (n int, err error)
+	Close() error
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+fmt.Println("Welcome to Go")
+fmt.Printf("Counter: %d\n", 42)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+var name string
+fmt.Print("Enter your name: ")
+fmt.Scanln(&name)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+reader := bufio.NewReader(os.Stdin)
+text, _ := reader.ReadString('\n')
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+writer := bufio.NewWriter(os.Stdout)
+writer.WriteString("Buffered output example\n")
+writer.Flush()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+scanner := bufio.NewScanner(os.Stdin)
+for scanner.Scan() {
+    line := scanner.Text()
+    fmt.Println("Received:", line)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+var isActive bool       // defaults to false
+var scores []int        // defaults to nil

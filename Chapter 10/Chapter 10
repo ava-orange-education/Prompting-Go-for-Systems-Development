@@ -1,0 +1,251 @@
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+    ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+    defer stop()
+
+    addr := os.Getenv("HTTP_ADDR")
+    if addr == "" {
+        addr = ":8080"
+    }
+
+    srv := &http.Server{
+        Addr:    addr,
+        Handler: setupRouter(),
+    }
+
+    go func() {
+        if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+            log.Fatalf("server failed: %v", err)
+        }
+    }()
+    log.Println("server running on", addr)
+
+    <-ctx.Done()
+    shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    _ = srv.Shutdown(shutdownCtx)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+# Stage 1: Build
+FROM golang:1.23 AS builder
+
+WORKDIR /app
+
+# Better caching
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o service ./cmd/service
+
+# Stage 2: Run
+FROM gcr.io/distroless/base-debian12
+
+COPY --from=builder /app/service /service
+
+EXPOSE 8080
+
+ENTRYPOINT ["/service"]
+
+#--------------------------------------------------------------------------------------------------------------------------------
+dbURL := os.Getenv("DATABASE_URL")
+if dbURL == "" {
+    log.Fatal("missing DATABASE_URL")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+name: Go CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.23"
+
+      - name: Install linters
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+
+      - name: Run linters
+        run: golangci-lint run
+
+      - name: Run tests
+        run: go test ./... -race -coverprofile=coverage.out
+
+      - name: Build Docker image
+        run: |
+          docker build -t ghcr.io/myorg/myapp:${{ github.sha }} .
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u USERNAME --password-stdin
+          docker push ghcr.io/myorg/myapp:${{ github.sha }}
+
+  deploy:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Kubernetes
+        run: |
+          helm upgrade --install myapp ./deploy \
+            --set image.tag=${{ github.sha }}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var requestDuration = prometheus.NewHistogramVec(
+    prometheus.HistogramOpts{
+        Name: "http_request_duration_seconds",
+        Help: "Request latency distributions",
+    },
+    []string{"method", "endpoint"},
+)
+
+func init() {
+    prometheus.MustRegister(requestDuration)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+start := time.Now()
+handler(w, r)
+duration := time.Since(start).Seconds()
+
+requestDuration.WithLabelValues(r.Method, r.URL.Path).Observe(duration)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+logger := slog.Default()
+
+logger.Info("request received",
+    "method", r.Method,
+    "path", r.URL.Path,
+    "user_agent", r.UserAgent(),
+)
+
+Error logging example:
+
+if err != nil {
+    logger.Error("failed to process payment",
+        "error", err.Error(),
+        "user_id", uid,
+    )
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, span := tracer.Start(r.Context(), "processOrder")
+defer span.End()
+
+err := processOrder(ctx)
+if err != nil {
+    span.RecordError(err)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func BenchmarkHasher(b *testing.B) {
+    for i := 0; i < b.N; i++ {
+        Hash([]byte("hello"))
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+defer cancel()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var bufPool = sync.Pool{
+    New: func() interface{} { return make([]byte, 0, 4096) },
+}
+
+func handle() {
+    buf := bufPool.Get().([]byte)
+    defer bufPool.Put(buf[:0])
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var client = &http.Client{
+    Transport: &http.Transport{
+        MaxIdleConns:       100,
+        IdleConnTimeout:    90 * time.Second,
+        DisableCompression: false,
+    },
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+FROM golang:1.23 AS build
+RUN CGO_ENABLED=0 go build -o app .
+
+FROM alpine:latest
+COPY --from=build /app /app
+ENTRYPOINT ["/app"]
+
+#--------------------------------------------------------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: user-service
+          image: myrepo/user-service:latest
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1"
+
+#--------------------------------------------------------------------------------------------------------------------------------
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: 1.23
+      - name: Cache Go modules
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+      - name: Build
+        run: go build -v ./...
+      - name: Test
+        run: go test -v ./...
+      - name: Build Docker image
+        run: docker build -t myrepo/user-service:latest .
+      - name: Push to Registry
+        run: docker push myrepo/user-service:latest
+      - name: Deploy to Kubernetes
+        run: kubectl apply -f k8s/deployment.yaml
+
+#--------------------------------------------------------------------------------------------------------------------------------

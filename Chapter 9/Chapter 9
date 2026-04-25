@@ -1,0 +1,87 @@
+#--------------------------------------------------------------------------------------------------------------------------------
+func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
+    ctx := r.Context()
+    var req CreateUserRequest
+
+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+        http.Error(w, "invalid JSON body", http.StatusBadRequest)
+        return
+    }
+
+    user, err := h.service.CreateUser(ctx, req)
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(user)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+//Poor practice:
+
+mu.Lock()
+value := shared[key]
+mu.Unlock()
+
+//Better practice (if reads dominate):
+
+mu.RLock()
+value := shared[key]
+mu.RUnlock()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var bufPool = sync.Pool{New: func() interface{} {
+    return make([]byte, 1024)
+}}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func worker(ch <-chan int) {
+    for {
+        val := <-ch // blocks forever if ch not closed
+        fmt.Println(val)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func worker(ch <-chan int) {
+    for val := range ch {
+        fmt.Println(val)
+    }
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+jobs := make(chan int)
+results := make(chan int)
+
+go func() {
+    for i := 0; i < 10000; i++ {
+        jobs <- i
+    }
+}()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+for _, item := range items {
+    go process(item)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+mu.Lock()
+for _, v := range items {
+    total += v
+}
+mu.Unlock()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+local := 0
+for _, v := range items {
+    local += v
+}
+
+mu.Lock()
+total += local
+mu.Unlock()
+
+#--------------------------------------------------------------------------------------------------------------------------------

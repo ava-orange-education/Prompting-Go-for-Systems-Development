@@ -1,0 +1,356 @@
+type error interface {
+    Error() string
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+result, err := doSomething()
+if err != nil {
+    return err
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type error interface {
+    Error() string
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+import "errors"
+
+var ErrNotFound = errors.New("resource not found")
+
+#--------------------------------------------------------------------------------------------------------------------------------
+if err == ErrNotFound {
+    // handle specifically
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type ParseError struct {
+    Line int
+    Msg  string
+}
+
+func (e *ParseError) Error() string {
+    return fmt.Sprintf("parse error on line %d: %s", e.Line, e.Msg)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var pe *ParseError
+if errors.As(err, &pe) {
+    fmt.Println("Error on line:", pe.Line)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func doWork() (Result, error)
+
+res, err := doWork()
+if err != nil {
+    return err
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+err := fmt.Errorf("failed to process %s: %w", filename, cause)
+
+if errors.Is(err, os.ErrNotExist) {
+    // underlying error is still detectable
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+if errors.Is(err, ErrNotFound) {
+    // true if err == ErrNotFound or wraps it
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var pe *ParseError
+if errors.As(err, &pe) {
+    fmt.Println(pe.Line)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type RetryableError struct {
+    Err error
+}
+
+func (r *RetryableError) Error() string {
+    return r.Err.Error()
+}
+
+func (r *RetryableError) Retryable() bool {
+    return true
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var r *RetryableError
+if errors.As(err, &r) && r.Retryable() {
+    retry()
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+value, err := compute()
+if err != nil {
+    return err
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func process(filename string) error {
+    f, err := os.Open(filename)
+    if err != nil {
+        return fmt.Errorf("opening %s: %w", filename, err)
+    }
+    defer f.Close()
+
+    // continue processing
+    return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+content, err := readConfig()
+if err != nil {
+    return fmt.Errorf("loading configuration: %w", err)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var ErrEmptyQueue = errors.New("queue is empty")
+#--------------------------------------------------------------------------------------------------------------------------------
+if errors.Is(err, ErrEmptyQueue) {
+    // handle empty queue case
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var pe *ParseError
+if errors.As(err, &pe) {
+    fmt.Println("Parsing failed on line", pe.Line)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func riskyOperation(value int) {
+    if value < 0 {
+        panic("negative value encountered")
+    }
+    // continue execution
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func handleFile(path string) (err error) {
+    f, err := os.Open(path)
+    if err != nil {
+        return err
+    }
+    defer f.Close() // guaranteed to run
+
+    // process file...
+    return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func safeExecute(fn func()) (err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("execution failed: %v", r)
+        }
+    }()
+    fn()
+    return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func protected() {
+    defer func() {
+        if r := recover(); r != nil {
+            log.Printf("unexpected failure: %v", r)
+        }
+    }()
+    executeCriticalLogic()
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+log.Println("server started")
+log.Printf("user %s authenticated", username)
+
+log.SetPrefix("AUTH: ")
+log.SetFlags(log.Ldate | log.Ltime | log.Lshortfile)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type LogEntry struct {
+    Level   string `json:"level"`
+    Message string `json:"message"`
+    Time    string `json:"time"`
+}
+
+b, _ := json.Marshal(LogEntry{
+    Level:   "INFO",
+    Message: "initializing subsystem",
+    Time:    time.Now().Format(time.RFC3339),
+})
+fmt.Println(string(b))
+
+#--------------------------------------------------------------------------------------------------------------------------------
+err := errors.New("invalid configuration")
+return err
+
+#--------------------------------------------------------------------------------------------------------------------------------
+if err := loadConfig(); err != nil {
+    return fmt.Errorf("failed to load configuration: %w", err)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+type ValidationError struct {
+    Field string
+    Cause string
+}
+
+func (v ValidationError) Error() string {
+    return fmt.Sprintf("validation failed on field %s: %s", v.Field, v.Cause)
+}
+Such errors allow richer inspection:
+var vErr ValidationError
+if errors.As(err, &vErr) {
+    log.Printf("client error: %s", vErr.Field)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+var p *Person
+fmt.Println(p.Name) // panic: nil pointer dereference
+
+#--------------------------------------------------------------------------------------------------------------------------------
+go run -race main.go
+#--------------------------------------------------------------------------------------------------------------------------------
+fmt.Printf("value=%+v\n", v)
+#--------------------------------------------------------------------------------------------------------------------------------
+dlv debug ./cmd/app
+#--------------------------------------------------------------------------------------------------------------------------------
+func ReadConfig(path string) ([]byte, error) {
+    data, _ := os.ReadFile(path) // ignoring error!
+    return data, nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func ReadConfig(path string) ([]byte, error) {
+    data, err := os.ReadFile(path)
+    if err != nil {
+        return nil, fmt.Errorf("read config %s: %w", path, err)
+    }
+    return data, nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func FetchAll(urls []string) chan []byte {
+    out := make(chan []byte)
+    for _, u := range urls {
+        go func() {
+            resp, _ := http.Get(u)
+            body, _ := io.ReadAll(resp.Body)
+            out <- body
+        }()
+    }
+    return out
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func FetchAll(urls []string) <-chan []byte {
+    out := make(chan []byte)
+
+    go func() {
+        defer close(out)
+        for _, u := range urls {
+            url := u // capture variable
+            resp, err := http.Get(url)
+            if err != nil {
+                continue
+            }
+            body, err := io.ReadAll(resp.Body)
+            if err != nil {
+                continue
+            }
+            out <- body
+            resp.Body.Close()
+        }
+    }()
+
+    return out
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func NewCache() *Cache {
+    return &Cache{
+        data: make(map[string]string),
+    }
+}
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+if c == nil {
+    return "", errors.New("cache is not initialized")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func SaveUser(u User) error {
+    return db.Insert(u)
+}
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func SaveUser(u User) error {
+    if err := db.Insert(u); err != nil {
+        return fmt.Errorf("save user %s: %w", u.ID, err)
+    }
+    return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func CopyFile(src, dst string) error {
+    in, _ := os.Open(src)
+    defer in.Close()
+
+    out, _ := os.Create(dst)
+    defer out.Close()
+
+    io.Copy(out, in)
+    return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func CopyFile(src, dst string) error {
+    in, err := os.Open(src)
+    if err != nil {
+        return fmt.Errorf("open source file: %w", err)
+    }
+    defer in.Close()
+
+    out, err := os.Create(dst)
+    if err != nil {
+        return fmt.Errorf("create destination file: %w", err)
+    }
+    defer func() {
+        cerr := out.Close()
+        if err == nil { // preserve original error
+            err = cerr
+        }
+    }()
+
+    if _, err := io.Copy(out, in); err != nil {
+        return fmt.Errorf("copy contents: %w", err)
+    }
+
+    if err := out.Sync(); err != nil {
+        return fmt.Errorf("sync output file: %w", err)
+    }
+
+    return nil
+}
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+resp, err := http.Get(url)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+client := http.Client{
+    Timeout: 5 * time.Second,
+}
+resp, err := client.Get(url)
+
+#--------------------------------------------------------------------------------------------------------------------------------

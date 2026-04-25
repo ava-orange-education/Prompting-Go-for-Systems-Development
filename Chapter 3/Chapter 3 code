@@ -1,0 +1,323 @@
+
+func add(a, b int)
+#--------------------------------------------------------------------------------------------------------------------------------
+
+result, err := compute()
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func Sum(nums ...int) int {
+total := 0
+for _, n := range nums {
+total += n
+}
+return total
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+Sum(10, 20)
+Sum(5, 15, 20)
+Sum() // valid; nums becomes an empty slice
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func PrintWithPrefix(prefix string, values ...string) {
+for _, v := range values {
+fmt.Println(prefix, v)
+}
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+greet := func(name string) string {
+return "Hello, " + name
+}
+fmt.Println(greet("Go Developer"))
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func ProcessValues(values []int, callback func(int)) {
+for _, v := range values {
+callback(v)
+}
+}
+ProcessValues([]int{1, 2, 3}, func(n int) {
+fmt.Println("Processing:", n)
+})
+#--------------------------------------------------------------------------------------------------------------------------------
+result := func(a, b int) int {
+return a + b
+}(35, 5)
+fmt.Println(result) // Output: 40
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+concat := func(parts ...string) string {
+return strings.Join(parts, " ")
+}
+fmt.Println(concat("Go", "is", "exciting"))
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+SourceFile = PackageClause ";" { ImportDecl ";" } { TopLevelDecl ";" } .
+
+#--------------------------------------------------------------------------------------------------------------------------------
+PackageClause = "package" PackageName .
+PackageName = identifier .
+
+#--------------------------------------------------------------------------------------------------------------------------------
+package math
+
+#--------------------------------------------------------------------------------------------------------------------------------
+ImportDecl = "import" ( ImportSpec | "(" { ImportSpec ";" } ")" ) .
+ImportSpec = [ "." | PackageName ] ImportPath .
+ImportPath = string_lit .
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+package mathutils
+var Pi = 3.14 // exported
+var internalPi = 3.14 // unexported
+func Add(a, b int) int { // exported
+return a + b
+}
+func subtract(a, b int) int { // unexported
+return a - b
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+import "fmt"
+Or , import multiple packages together:
+import (
+"fmt"
+"os"
+"strings"
+)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func init() {
+fmt.Println("Package initialized")
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+package mathutils
+func Add(a, b int) int {
+return a + b
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+package mathutils
+func Subtract(a, b int) int {
+return a - b
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+package main
+import (
+"fmt"
+"project/mathutils"
+)
+func main() {
+fmt.Println(mathutils.Add(10, 5))
+fmt.Println(mathutils.Subtract(10, 5))
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+// mathutil/mathutil.go
+package mathutil
+// Add returns the sum of two integers.
+func Add(a, b int) int {
+return a + b
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+package main
+import (
+"fmt"
+"example.com/mathutil"
+)
+func main() {
+fmt.Println(mathutil.Add(2, 3))
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+package mathutil
+import "testing"
+func TestAdd(t *testing.T) {
+result := Add(20, 10)
+if result != 30 {
+t.Errorf("Expected 30, got %d", result)
+}
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+file, err := os.Open("data.txt")
+if err != nil {
+// handle error
+}
+defer file.Close()
+file, err := os.Create("output.txt")
+if err != nil {
+// handle error
+}
+defer file.Close()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+file, err := os.OpenFile("app.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+
+#--------------------------------------------------------------------------------------------------------------------------------
+reader := bufio.NewReader(file)
+line, err := reader.ReadString('\n')
+
+#--------------------------------------------------------------------------------------------------------------------------------
+writer := bufio.NewWriter(file)
+writer.WriteString("Hello, World!")
+writer.Flush()
+
+#--------------------------------------------------------------------------------------------------------------------------------
+scanner := bufio.NewScanner(file)
+for scanner.Scan() {
+fmt.Println(scanner.Text())
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+src, _ := os.Open("input.txt")
+dst, _ := os.Create("output.txt")
+buffered := bufio.NewWriter(dst)
+io.Copy(buffered, src)
+buffered.Flush()
+#--------------------------------------------------------------------------------------------------------------------------------
+
+file, _ := os.Create("app.log")
+log.SetOutput(file)
+#--------------------------------------------------------------------------------------------------------------------------------
+
+module github.com/drishti/myapp
+go 1.22
+require (
+github.com/google/uuid v1.5.0
+)
+#--------------------------------------------------------------------------------------------------------------------------------
+func ProcessUser(name string, age int) error {
+if name == "" || age <= 0 {
+return fmt.Errorf("invalid input")
+}
+processed := strings.ToUpper(name) + fmt.Sprintf("_%d", age)
+f, err := os.Create("output.txt")
+if err != nil {
+return err
+}
+defer f.Close()
+_, err = f.WriteString(processed)
+if err != nil {
+return err
+}
+return nil
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func ValidateUser(name string, age int) error {
+if name == "" || age <= 0 {
+return fmt.Errorf("invalid input")
+}
+return nil
+}
+func ProcessUserData(name string, age int) string {
+return strings.ToUpper(name) + fmt.Sprintf("_%d", age)
+}
+func WriteToFile(filename, data string) error {
+f, err := os.Create(filename)
+if err != nil {
+return err
+}
+defer f.Close()
+_, err = f.WriteString(data)
+return err
+}
+func ProcessUser(name string, age int) error {
+if err := ValidateUser(name, age); err != nil {
+return err
+}
+data := ProcessUserData(name, age)
+return WriteToFile("output.txt", data)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func Fib(n int) int {
+if n <= 1 {
+return n
+}
+return Fib(n-1) + Fib(n-2)
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+func Fib(n int) int {
+if n <= 1 {
+return n
+}
+a, b := 0, 1
+for i := 2; i <= n; i++ {
+a, b = b, a+b
+}
+return b
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func QueryData(ch chan string) {
+go func() {
+data := fetchFromDB()
+ch <- data
+}()
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func QueryData(ctx context.Context, ch chan<- string) {
+go func() {
+select {
+case <-ctx.Done():
+return
+case ch <- fetchFromDB():
+}
+}()
+}
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func CreateAccount(name string, email string, phone string, age int, active bool)
+*Account {
+return &Account{name, email, phone, age, active}
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+type AccountOptions struct {
+Name string
+Email string
+Phone string
+Age int
+Active bool
+}
+
+func CreateAccount(opt AccountOptions) *Account {
+return &Account{
+Name: opt.Name,
+Email: opt.Email,
+Phone: opt.Phone,
+Age: opt.Age,
+Active: opt.Active,
+}
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+package user
+import "myapp/auth"
+package auth
+import "myapp/user"
+
+#--------------------------------------------------------------------------------------------------------------------------------
+
+// In package auth:
+type UserFetcher interface {
+GetUser(id string) (*User, error)
+}
+func Authenticate(fetcher UserFetcher, id string) error {
+user, err := fetcher.GetUser(id)
+if err != nil {
+return err
+}
+// authentication logic
+return nil
+}
+#--------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,517 @@
+github.com/lib/pq (classic driver, mature and stable)
+github.com/jackc/pgx/v5 (newer, faster, feature-rich driver often preferred for high-performance applications)
+#--------------------------------------------------------------------------------------------------------------------------------
+
+github.com/go-sql-driver/mysql (the de facto standard MySQL driver)
+#--------------------------------------------------------------------------------------------------------------------------------
+connStr := "host=localhost port=5432 user=appuser password=secret dbname=appdb sslmode=disable"
+db, err := sql.Open("postgres", connStr)
+if err != nil {
+log.Fatal("Failed to open PostgreSQL connection:", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+MySQL example:
+
+dsn := "appuser:secret@tcp(localhost:3306)/appdb?parseTime=true&charset=utf8mb4"
+db, err := sql.Open("mysql", dsn)
+if err != nil {
+log.Fatal("Failed to open MySQL connection:", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+if err := db.Ping(); err != nil {
+
+log.Fatal("Database unreachable:", err)
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+db.SetMaxOpenConns(20)           // Limit total concurrent connections
+
+db.SetMaxIdleConns(10)           // Maintain warm idle connections
+
+db.SetConnMaxLifetime(time.Hour) // Avoid stale connections
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+
+defer cancel()
+
+
+
+row := db.QueryRowContext(ctx, "SELECT name FROM users WHERE id=$1", 42)
+#--------------------------------------------------------------------------------------------------------------------------------
+config, err := pgxpool.ParseConfig("postgres://appuser:secret@localhost:5432/appdb")
+
+if err != nil {
+
+log.Fatal(err)
+
+}
+
+
+
+pool, err := pgxpool.NewWithConfig(context.Background(), config)
+
+if err != nil {
+
+log.Fatal(err)
+
+}
+
+defer pool.Close()
+#--------------------------------------------------------------------------------------------------------------------------------
+dsn := "appuser:secret@tcp(mysql-primary:3306)/appdb" +
+
+       "?parseTime=true&tls=true&timeout=5s&loc=UTC"
+
+#--------------------------------------------------------------------------------------------------------------------------------
+docker run --name pgtest -p 5432:5432 -e POSTGRES_PASSWORD=secret -d postgres:15
+#--------------------------------------------------------------------------------------------------------------------------------
+var name string
+
+var age int
+
+
+
+err := db.QueryRowContext(ctx,
+
+    "SELECT name, age FROM users WHERE id=$1", userID,
+
+).Scan(&name, &age)
+
+
+
+if err != nil {
+
+    if err == sql.ErrNoRows {
+
+        // Handle missing record
+
+    }
+
+    return err
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+rows, err := db.QueryContext(ctx,
+
+    "SELECT id, email FROM subscribers WHERE active = true")
+
+if err != nil {
+
+    return err
+
+}
+
+defer rows.Close()
+
+
+
+for rows.Next() {
+
+    var id int
+
+    var email string
+
+    if err := rows.Scan(&id, &email); err != nil {
+
+        return err
+
+    }
+
+    // Process row
+
+}
+
+
+
+if err := rows.Err(); err != nil {
+
+    return err
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+type User struct {
+
+    ID        uint      `gorm:"primaryKey"`
+
+    Name      string    `gorm:"size:100;not null"`
+
+    Email     string    `gorm:"uniqueIndex"`
+
+    Age       int
+
+    CreatedAt time.Time
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+dsn := "host=localhost user=appuser dbname=appdb password=secret sslmode=disable"
+db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+if err != nil {
+    log.Fatal("Failed to connect:", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+sqlDB, _ := db.DB()
+sqlDB.SetMaxIdleConns(10)
+sqlDB.SetMaxOpenConns(50)
+sqlDB.SetConnMaxLifetime(time.Hour)
+#--------------------------------------------------------------------------------------------------------------------------------
+var user User
+err := db.First(&user, 42).Error
+if err != nil {
+    // Record not found or DB error
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+SELECT * FROM users WHERE id = 42 LIMIT 1;
+#--------------------------------------------------------------------------------------------------------------------------------
+var users []User
+db.Where("age > ?", 18).
+   Order("created_at desc").
+   Limit(20).
+   Find(&users)
+#--------------------------------------------------------------------------------------------------------------------------------
+db.Model(&User{}).Select("name", "email").Scan(&results)
+#--------------------------------------------------------------------------------------------------------------------------------
+db.Preload("Orders").First(&user)
+#--------------------------------------------------------------------------------------------------------------------------------
+err := db.AutoMigrate(&User{}, &Order{})
+
+if err != nil {
+
+    log.Fatal("Migration failed:", err)
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+type Result struct {
+   Count int
+}
+
+db.Raw("SELECT COUNT(*) AS count FROM orders WHERE status = ?", "pending").
+  Scan(&Result{})
+#--------------------------------------------------------------------------------------------------------------------------------
+func CreateOrder(ctx context.Context, db *sql.DB, order Order, items []Item) error {
+    tx, err := db.BeginTx(ctx, nil)
+    if err != nil {
+        return fmt.Errorf("cannot begin transaction: %w", err)
+    }
+    defer tx.Rollback() // Safe even if commit happens
+
+    // Insert the order
+    res, err := tx.ExecContext(ctx,
+        `INSERT INTO orders (customer_id, total_amount) VALUES ($1, $2)`,
+        order.CustomerID, order.Total,
+    )
+    if err != nil {
+        return fmt.Errorf("inserting order failed: %w", err)
+    }
+
+    orderID, _ := res.LastInsertId()
+
+    // Insert order items
+    for _, item := range items {
+        _, err := tx.ExecContext(ctx,
+            `INSERT INTO order_items (order_id, product_id, quantity, price)
+             VALUES ($1, $2, $3, $4)`,
+            orderID, item.ProductID, item.Quantity, item.Price,
+        )
+        if err != nil {
+            return fmt.Errorf("inserting item failed: %w", err)
+        }
+    }
+
+    // All operations succeeded—commit the results
+    if err := tx.Commit(); err != nil {
+        return fmt.Errorf("commit failed: %w", err)
+    }
+
+    return nil
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+defer cancel()
+
+tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+if err != nil {
+    log.Println("begin failed:", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+err := db.Transaction(func(tx *gorm.DB) error {
+    if err := tx.Create(&order).Error; err != nil {
+        return err
+    }
+    for _, item := range items {
+        if err := tx.Create(&item).Error; err != nil {
+            return err
+        }
+    }
+    return nil // commit
+})
+if err != nil {
+    log.Println("transaction error:", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+defer cancel()
+
+rows, err := db.QueryContext(ctx, "SELECT * FROM large_table")
+if err != nil {
+    return fmt.Errorf("query timed out or failed: %w", err)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx, cancel := context.WithCancel(context.Background())
+
+defer cancel()
+
+
+
+results := make(chan string, 2)
+
+
+
+go func() {
+
+    r, _ := fastQuery(ctx)
+
+    results <- r
+
+    cancel()  // stop the slower ones
+
+}()
+
+
+
+go func() {
+
+    r, _ := slowQuery(ctx)
+
+    results <- r
+
+}()
+
+
+
+answer := <-results
+
+return answer
+#--------------------------------------------------------------------------------------------------------------------------------
+
+type key int
+const requestIDKey key = 0
+
+func addRequestID(ctx context.Context, id string) context.Context {
+    return context.WithValue(ctx, requestIDKey, id)
+}
+
+func requestID(ctx context.Context) string {
+    v := ctx.Value(requestIDKey)
+    if v == nil {
+        return ""
+    }
+    return v.(string)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func findUser(ctx context.Context, db *sql.DB, id int64) (*User, error) {
+    row := db.QueryRowContext(ctx,
+        "SELECT id, email, name FROM users WHERE id=$1", id,
+    )
+
+    var u User
+    if err := row.Scan(&u.ID, &u.Email, &u.Name); err != nil {
+        return nil, err
+    }
+    return &u, nil
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (r *Repo) GetUser(ctx context.Context, id int64) (*User, error)
+#--------------------------------------------------------------------------------------------------------------------------------
+func (r *Repo) FindActiveOrders(ctx context.Context, userID int64) ([]Order, error) {
+    ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+    defer cancel()
+
+    rows, err := r.db.QueryContext(ctx,
+        `SELECT id, amount, status FROM orders WHERE user_id=$1 AND status='active'`,
+        userID,
+    )
+    if err != nil {
+        return nil, fmt.Errorf("query failed: %w", err)
+    }
+    defer rows.Close()
+
+    var orders []Order
+    for rows.Next() {
+        var o Order
+        if err := rows.Scan(&o.ID, &o.Amount, &o.Status); err != nil {
+            return nil, err
+        }
+        orders = append(orders, o)
+    }
+    return orders, rows.Err()
+}
+
+
+
+#--------------------------------------------------------------------------------------------------------------------------------
+db, err := sql.Open("pgx", dsn)
+
+if err != nil {
+
+    log.Fatalf("db open failed: %v", err)
+
+}
+
+
+
+db.SetMaxOpenConns(50)
+
+db.SetMaxIdleConns(25)
+
+db.SetConnMaxLifetime(30 * time.Minute)
+
+db.SetConnMaxIdleTime(5 * time.Minute)
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+    db := setupDB()
+
+    srv := &http.Server{
+        Addr:    ":8080",
+        Handler: apiRouter(db),
+    }
+
+    go func() {
+        if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+            log.Fatalf("server failed: %v", err)
+        }
+    }()
+
+    stop := make(chan os.Signal, 1)
+    signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+
+    <-stop
+    log.Println("shutting down...")
+
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+
+    if err := srv.Shutdown(ctx); err != nil {
+        log.Println("server shutdown error:", err)
+    }
+
+    db.Close()
+    log.Println("shutdown complete")
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+
+    ctx := r.Context()
+
+    user, err := h.service.GetUser(ctx, userID)
+
+    ...
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (s *UserService) GetUser(ctx context.Context, id int64) (*User, error) {
+
+    return s.repo.GetUserByID(ctx, id)
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (r *UserRepo) GetUserByID(ctx context.Context, id int64) (*User, error) {
+
+    return r.fetchUser(ctx, id)
+
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func (r *UserRepo) fetchUser(ctx context.Context, id int64) (*User, error) {
+    row := r.db.QueryRowContext(ctx,
+        `SELECT id, name, email FROM users WHERE id=$1`, id)
+
+    var u User
+    if err := row.Scan(&u.ID, &u.Name, &u.Email); err != nil {
+        return nil, fmt.Errorf("fetchUser scan: %w", err)
+    }
+    return &u, nil
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+    ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+    defer cancel()
+
+    user, err := h.service.GetUser(ctx, userID)
+    ...
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (r *OrderRepo) CreateOrder(ctx context.Context, o *Order) error {
+    tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+    if err != nil {
+        return err
+    }
+
+    if _, err := tx.ExecContext(ctx,
+        `INSERT INTO orders (user_id, amount) VALUES ($1, $2)`, o.UserID, o.Amount); err != nil {
+        tx.Rollback()
+        return fmt.Errorf("insert order: %w", err)
+    }
+
+    if _, err := tx.ExecContext(ctx,
+        `UPDATE inventory SET stock = stock - 1 WHERE product_id=$1`, o.ProductID); err != nil {
+        tx.Rollback()
+        return fmt.Errorf("inventory update: %w", err)
+    }
+
+    return tx.Commit()
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+ctx = context.WithValue(ctx, requestIDKey, reqID)
+#--------------------------------------------------------------------------------------------------------------------------------
+log.Printf("request=%s querying user %d", ctx.Value(requestIDKey), id)
+#--------------------------------------------------------------------------------------------------------------------------------
+func main() {
+    db := setupDB()
+    srv := &http.Server{Addr: ":8080", Handler: router(db)}
+
+    go func() { srv.ListenAndServe() }()
+
+    stop := make(chan os.Signal, 1)
+    signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+    <-stop
+
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+
+    srv.Shutdown(ctx)
+    db.Close()
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
+    ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+    defer cancel()
+
+    users, err := h.service.ListUsers(ctx)
+    ...
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+func (s *UserService) ListUsers(ctx context.Context) ([]User, error) {
+    return s.repo.FetchAllUsers(ctx)
+}
+#--------------------------------------------------------------------------------------------------------------------------------
+
+func (r *UserRepo) FetchAllUsers(ctx context.Context) ([]User, error) {
+   rows, err := r.db.QueryContext(ctx, `SELECT id, name FROM users`)
+   if err != nil {
+       return nil, fmt.Errorf("FetchAllUsers: %w", err)
+   }
+   defer rows.Close()
+
+   var users []User
+   for rows.Next() {
+       var u User
+       rows.Scan(&u.ID, &u.Name)
+       users = append(users, u)
+   }
+   return users, rows.Err()
+}
